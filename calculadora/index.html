@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+<title>Aviator AI — Detector de Padrões</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#07070f;--card:#0d0d14;--border:#2a2a3a;--primary:#e11d48;
+  --text:#e2e8f0;--muted:#6b7280;--muted2:#374151;
+  --red:#f87171;--orange:#fb923c;--yellow:#facc15;
+  --green:#4ade80;--blue:#93c5fd;--purple:#c084fc;--emerald:#6ee7b7;
+}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;min-height:100vh;user-select:none}
+/* Cards grid */
+.grid{display:grid;grid-template-columns:1fr 1.55fr 1fr;grid-template-rows:1fr 1fr;gap:4px;height:105px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:4px 3px;overflow:hidden}
+.card-center{border:2px solid var(--primary);border-radius:10px;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;grid-row:span 2;padding:6px 4px;position:relative;overflow:hidden;transition:border-color .3s,box-shadow .3s}
+.lbl{font-size:7px;font-weight:700;letter-spacing:.1em;color:var(--muted);text-transform:uppercase;line-height:1}
+.val{font-size:18px;font-weight:900;font-family:monospace;line-height:1}
+.val-sm{font-size:11px;font-weight:800;line-height:1}
+.badge{font-size:8px;font-weight:700;padding:1px 6px;border-radius:999px;border:1px solid}
+/* Colors */
+.c-red{color:var(--red)}.c-orange{color:var(--orange)}.c-yellow{color:var(--yellow)}
+.c-green{color:var(--green)}.c-blue{color:var(--blue)}.c-purple{color:var(--purple)}.c-emerald{color:var(--emerald)}
+.c-muted{color:var(--muted)}
+/* Input */
+input[type=number]{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px 14px;font-size:14px;font-family:monospace;font-weight:600;color:var(--text);width:100%;outline:none;transition:border-color .2s}
+input[type=number]:focus{border-color:rgba(225,29,72,.5);box-shadow:0 0 0 2px rgba(225,29,72,.15)}
+input[type=number]::-webkit-inner-spin-button{opacity:.4}
+.btn-primary{background:linear-gradient(135deg,#e11d48,#9f0a2a);border:none;border-radius:10px;color:#fff;font-weight:700;font-size:12px;padding:10px 14px;cursor:pointer;white-space:nowrap;transition:opacity .15s,transform .1s;box-shadow:0 3px 14px rgba(225,29,72,.4)}
+.btn-primary:hover{opacity:.9}
+.btn-primary:active{transform:scale(.96)}
+.btn-primary:disabled{opacity:.35;cursor:not-allowed}
+.btn-ghost{background:var(--card);border:1px solid var(--border);border-radius:10px;color:var(--muted);font-weight:700;font-size:9px;padding:6px 12px;cursor:pointer;width:100%;display:flex;align-items:center;justify-content:space-between;transition:border-color .2s;letter-spacing:.1em;text-transform:uppercase}
+.btn-ghost:hover{border-color:rgba(225,29,72,.3)}
+/* Prob bars */
+.bar-wrap{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:6px 10px}
+.bar-row{display:flex;gap:4px;height:20px;margin-top:6px}
+.bar-col{display:flex;flex-direction:column;align-items:center;gap:2px;flex:1}
+.bar-track{flex:1;width:100%;background:rgba(255,255,255,.06);border-radius:2px;overflow:hidden;display:flex;align-items:flex-end}
+.bar-fill{width:100%;border-radius:2px;transition:height .6s ease}
+.bar-pct{font-size:7px;font-family:monospace;line-height:1}
+/* Accordion */
+.accordion-body{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:8px 10px}
+/* Pattern row */
+.pat-row{display:flex;align-items:flex-start;gap:6px}
+.pat-icon{font-size:13px;flex-shrink:0;line-height:1.3}
+.pat-name{font-size:10px;font-weight:700;color:var(--text)}
+.pat-conf{font-size:9px;font-weight:700;color:var(--primary);margin-left:auto;flex-shrink:0}
+.pat-impl{font-size:8px;color:var(--muted);line-height:1.3;margin-top:1px}
+.divider{flex:1;height:1px;background:var(--border);margin:0 4px}
+/* History badges */
+.hist-wrap{display:flex;flex-wrap:wrap;gap:3px}
+.badge-h{font-size:9px;font-family:monospace;font-weight:700;padding:1px 5px;border-radius:5px;border:1px solid;cursor:pointer;transition:opacity .15s,transform .1s}
+.badge-h:hover{opacity:.5;transform:scale(.93)}
+/* Chat */
+#chat-panel{display:none;flex-direction:column;height:100%;background:var(--bg)}
+.chat-msgs{flex:1;overflow-y:auto;padding:8px 10px;display:flex;flex-direction:column;gap:6px}
+.msg{max-width:82%;padding:7px 10px;border-radius:10px;font-size:11px;line-height:1.5;word-break:break-word}
+.msg.user{background:rgba(225,29,72,.18);border:1px solid rgba(225,29,72,.25);color:var(--text);align-self:flex-end}
+.msg.ai{background:var(--card);border:1px solid var(--border);color:var(--text);align-self:flex-start}
+.msg.ai.thinking{opacity:.6}
+.chat-input-row{display:flex;gap:6px;padding:8px 10px;border-top:1px solid var(--border);background:var(--bg);flex-shrink:0}
+.chat-input-row input[type=text]{font-size:12px;padding:8px 10px}
+.chat-api-note{font-size:9px;color:var(--muted);text-align:center;padding:3px;cursor:pointer;text-decoration:underline}
+/* Settings modal */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:100;align-items:center;justify-content:center}
+.modal-bg.open{display:flex}
+.modal{background:#111119;border:1px solid var(--border);border-radius:14px;padding:20px;width:90%;max-width:340px}
+.modal h3{font-size:13px;font-weight:700;margin-bottom:4px}
+.modal p{font-size:10px;color:var(--muted);margin-bottom:10px;line-height:1.5}
+.modal input[type=text]{font-size:12px;padding:8px 10px;margin-bottom:8px;font-family:monospace}
+.modal-btns{display:flex;gap:6px}
+.btn-sm{flex:1;padding:8px;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;border:1px solid}
+.btn-save{background:var(--primary);color:#fff;border-color:var(--primary)}
+.btn-cancel{background:transparent;color:var(--muted);border-color:var(--border)}
+/* Main layout */
+#main-panel{display:flex;flex-direction:column;gap:6px;padding:6px 8px 10px}
+.section-title{font-size:8px;font-weight:700;color:var(--muted);letter-spacing:.15em;text-transform:uppercase;display:flex;align-items:center;gap:4px}
+.chevron{font-size:9px;transition:transform .2s}
+.chevron.open{transform:rotate(180deg)}
+/* Dots loader */
+.dots{display:flex;gap:4px;align-items:center}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--primary);animation:bounce .6s ease-in-out infinite}
+.dot:nth-child(2){animation-delay:.15s}
+.dot:nth-child(3){animation-delay:.3s}
+@keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+.dot-muted{background:var(--muted);opacity:.35;animation:none}
+/* Multiplier colors */
+.mc0{color:var(--red);border-color:rgba(248,113,113,.3);background:rgba(248,113,113,.07)}
+.mc1{color:var(--orange);border-color:rgba(251,146,60,.3);background:rgba(251,146,60,.07)}
+.mc2{color:var(--yellow);border-color:rgba(250,204,21,.3);background:rgba(250,204,21,.07)}
+.mc3{color:var(--green);border-color:rgba(74,222,128,.3);background:rgba(74,222,128,.07)}
+.mc4{color:#34d399;border-color:rgba(52,211,153,.3);background:rgba(52,211,153,.07)}
+.mc5{color:var(--purple);border-color:rgba(192,132,252,.3);background:rgba(192,132,252,.07)}
+/* Error */
+.err-msg{font-size:9px;color:var(--red);padding:2px 4px}
+/* Scroll */
+::-webkit-scrollbar{width:3px;height:3px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+/* Tab bar */
+.tabbar{display:flex;border-bottom:1px solid var(--border);background:#0d0d18;flex-shrink:0}
+.tab{flex:1;padding:8px;font-size:9px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;border:none;background:transparent;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;transition:color .15s,border-color .15s;display:flex;align-items:center;justify-content:center;gap:5px}
+.tab.active{color:var(--primary);border-bottom-color:var(--primary)}
+.tab-icon{width:12px;height:12px}
+/* Full height layout */
+.app{display:flex;flex-direction:column;height:100vh;overflow:hidden}
+.scroll-area{flex:1;overflow-y:auto}
+/* Prediction reasoning */
+.reason{font-size:8px;color:var(--muted);text-align:center;padding:0 4px;line-height:1.4}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <!-- Tab bar -->
+  <div class="tabbar">
+    <button class="tab active" id="tab-analisar" onclick="showTab('analisar')">
+      <svg class="tab-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+      Analisar
+    </button>
+    <button class="tab" id="tab-chat" onclick="showTab('chat')">
+      <svg class="tab-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      Chat IA
+    </button>
+  </div>
+
+  <!-- Analisar Panel -->
+  <div id="panel-analisar" class="scroll-area">
+    <div id="main-panel">
+
+      <!-- Grid -->
+      <div class="grid" id="cards-grid">
+        <!-- TOP-LEFT: Assertividade -->
+        <div class="card">
+          <span class="lbl">Assertividade</span>
+          <span class="val c-muted" id="val-assertividade">0%</span>
+        </div>
+        <!-- CENTER: Entrada Confirmada -->
+        <div class="card-center" id="card-center">
+          <span class="lbl">Entrada Confirmada</span>
+          <div id="center-content">
+            <div style="display:flex;flex-direction:column;align-items:center;gap:4px">
+              <div class="dots"><div class="dot dot-muted"></div><div class="dot dot-muted"></div><div class="dot dot-muted"></div></div>
+              <span style="font-size:9px;font-weight:700;color:#4ade80;letter-spacing:.15em">AGUARDANDO DADOS</span>
+            </div>
+          </div>
+        </div>
+        <!-- TOP-RIGHT: Proteger -->
+        <div class="card">
+          <span class="lbl">Proteger</span>
+          <span class="val c-blue" id="val-proteger">--</span>
+        </div>
+        <!-- BOTTOM-LEFT: Tendência -->
+        <div class="card">
+          <span class="lbl">Tendência</span>
+          <span class="val-sm c-muted" id="val-tendencia">--</span>
+        </div>
+        <!-- BOTTOM-RIGHT: Auto-Saída -->
+        <div class="card">
+          <span class="lbl">Auto-Saída</span>
+          <span class="val c-emerald" id="val-saida">--</span>
+        </div>
+      </div>
+
+      <!-- Probability bars (hidden until ready) -->
+      <div class="bar-wrap" id="prob-bars" style="display:none">
+        <div class="section-title">
+          <svg width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+          Probabilidades
+        </div>
+        <div class="bar-row" id="bar-row"></div>
+      </div>
+
+      <!-- Input + Button -->
+      <div style="display:flex;gap:6px">
+        <div style="flex:1">
+          <input type="number" id="input-mult" placeholder="Ex: 2.50" step="0.01" min="0.01" max="1000" onkeydown="if(event.key==='Enter')analyze()"/>
+          <div class="err-msg" id="input-err" style="display:none"></div>
+        </div>
+        <button class="btn-primary" id="btn-analisar" onclick="analyze()">ANALISAR VELA</button>
+      </div>
+
+      <!-- Consultar IA -->
+      <button class="btn-ghost" onclick="showTab('chat')" style="justify-content:center;gap:5px">
+        <svg width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        Consultar IA
+        <span id="chat-dot" style="width:6px;height:6px;border-radius:50%;background:var(--primary);display:none"></span>
+      </button>
+
+      <!-- Patterns accordion -->
+      <div id="patterns-section" style="display:none">
+        <button class="btn-ghost" onclick="togglePatterns()">
+          <span id="pat-label">Padrões (0)</span>
+          <span class="chevron" id="pat-chevron">▼</span>
+        </button>
+        <div id="pat-body" style="display:none;margin-top:4px">
+          <div class="accordion-body" id="pat-list" style="display:flex;flex-direction:column;gap:6px"></div>
+        </div>
+      </div>
+
+      <!-- History accordion -->
+      <button class="btn-ghost" onclick="toggleHistory()">
+        <span id="hist-label">Histórico (0)</span>
+        <div style="display:flex;align-items:center;gap:6px">
+          <button onclick="event.stopPropagation();clearAll()" id="btn-clear" style="display:none;background:transparent;border:none;color:var(--muted);cursor:pointer;font-size:10px" title="Limpar">🗑</button>
+          <span class="chevron" id="hist-chevron">▼</span>
+        </div>
+      </button>
+      <div id="hist-body" style="display:none;margin-top:4px">
+        <div class="accordion-body">
+          <div class="hist-wrap" id="hist-list"></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Chat Panel -->
+  <div id="panel-chat" style="display:none;flex-direction:column;height:calc(100vh - 37px)">
+    <div class="chat-msgs" id="chat-msgs">
+      <div class="msg ai">Olá! Sou o Aviator AI. Registre velas no painel e me pergunte sobre os padrões, probabilidades ou estratégias. 🚀</div>
+    </div>
+    <div style="padding:4px 10px;border-top:1px solid var(--border)">
+      <span class="chat-api-note" onclick="openSettings()">⚙️ Chave API Groq: <span id="api-status">não configurada — clique para configurar</span></span>
+    </div>
+    <div class="chat-input-row">
+      <input type="text" id="chat-input" placeholder="Pergunte sobre o jogo..." onkeydown="if(event.key==='Enter')sendChat()" style="flex:1"/>
+      <button class="btn-primary" onclick="sendChat()" id="btn-send">Enviar</button>
+    </div>
+  </div>
+</div>
+
+<!-- API Key Modal -->
+<div class="modal-bg" id="modal-bg">
+  <div class="modal">
+    <h3>🔑 Chave API Groq</h3>
+    <p>Para usar o Chat IA, você precisa de uma chave Groq gratuita.<br>
+    Crie sua conta em <strong>console.groq.com</strong> → API Keys → Create API Key</p>
+    <input type="text" id="modal-key" placeholder="gsk_..." style="width:100%"/>
+    <div class="modal-btns">
+      <button class="btn-sm btn-cancel" onclick="closeSettings()">Cancelar</button>
+      <button class="btn-sm btn-save" onclick="saveApiKey()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// DATA & STORAGE
+// ============================================================
+const STORE_KEY = 'av_entries_v3';
+const MEM_KEY   = 'av_memory_v3';
+const KEY_STORE = 'av_groq_key';
+
+let entries = [];
+let analysis = null;
+let chatHistory = [];
+let patternsOpen = false;
+let historyOpen  = false;
+
+function load() {
+  try { entries = JSON.parse(localStorage.getItem(STORE_KEY)||'[]'); } catch { entries=[]; }
+}
+function save() { localStorage.setItem(STORE_KEY, JSON.stringify(entries)); }
+function loadMem() {
+  try {
+    const m = JSON.parse(localStorage.getItem(MEM_KEY)||'null');
+    return m || emptyMem();
+  } catch { return emptyMem(); }
+}
+function saveMem(m) { localStorage.setItem(MEM_KEY, JSON.stringify(m)); }
+function emptyMem() {
+  const cats=['crash','baixa','media','alta','lendaria'];
+  const mat={};
+  cats.forEach(a=>{ mat[a]={}; cats.forEach(b=>{ mat[a][b]=0; }); });
+  return {patternHistory:[],cycleCount:0,avgCycleLength:0,transitionMatrix:mat};
+}
+
+function getApiKey() { return localStorage.getItem(KEY_STORE)||''; }
+
+// ============================================================
+// CANDLE CLASSIFICATION
+// ============================================================
+function classify(v) {
+  if(v<1.5) return 'crash';
+  if(v<2)   return 'baixa';
+  if(v<5)   return 'media';
+  if(v<10)  return 'alta';
+  return 'lendaria';
+}
+function candleColor(t) {
+  return {crash:'var(--red)',baixa:'var(--orange)',media:'var(--yellow)',alta:'var(--green)',lendaria:'var(--purple)'}[t]||'var(--muted)';
+}
+function candleEmoji(t) { return {crash:'💥',baixa:'🟠',media:'🟡',alta:'🟢',lendaria:'🟣'}[t]||'❓'; }
+function candleLabel(t) { return {crash:'Crash',baixa:'Baixa',media:'Média',alta:'Alta',lendaria:'Lendária'}[t]||t; }
+function candleRange(t) { return {crash:'< 1.5x',baixa:'1.5–2x',media:'2–5x',alta:'5–10x',lendaria:'> 10x'}[t]||''; }
+function multClass(v) {
+  if(v<1.5) return 'mc0';
+  if(v<2)   return 'mc1';
+  if(v<3)   return 'mc2';
+  if(v<5)   return 'mc3';
+  if(v<10)  return 'mc4';
+  return 'mc5';
+}
+
+// ============================================================
+// MATH
+// ============================================================
+function avg(a){return a.length?a.reduce((s,v)=>s+v,0)/a.length:0}
+function sd(a){
+  if(a.length<2)return 0;
+  const m=avg(a);
+  return Math.sqrt(a.reduce((s,v)=>s+(v-m)**2,0)/a.length);
+}
+function med(a){
+  if(!a.length)return 0;
+  const s=[...a].sort((x,y)=>x-y);
+  const m=Math.floor(s.length/2);
+  return s.length%2===0?(s[m-1]+s[m])/2:s[m];
+}
+function linReg(a){
+  const n=a.length;
+  if(n<2)return{slope:0,r2:0};
+  const xm=(n-1)/2,ym=avg(a);
+  let num=0,den=0;
+  a.forEach((y,i)=>{num+=(i-xm)*(y-ym);den+=(i-xm)**2;});
+  const slope=den===0?0:num/den;
+  const yp=a.map((_,i)=>ym+slope*(i-xm));
+  const ss=a.reduce((s,y)=>s+(y-ym)**2,0);
+  const sr=a.reduce((s,y,i)=>s+(y-yp[i])**2,0);
+  return{slope,r2:ss===0?0:Math.max(0,1-sr/ss)};
+}
+function norm(p){
+  const keys=['crash','baixa','media','alta','lendaria'];
+  const q={...p};
+  keys.forEach(k=>q[k]=Math.max(1,Math.min(85,q[k])));
+  const tot=keys.reduce((s,k)=>s+q[k],0);
+  const r={crash:0,baixa:0,media:0,alta:0,lendaria:0};
+  let sum=0;
+  keys.forEach(k=>{r[k]=Math.round(q[k]/tot*100);sum+=r[k];});
+  if(sum!==100)r.media+=100-sum;
+  return r;
+}
+
+// ============================================================
+// MARKOV CHAIN
+// ============================================================
+function buildMatrix(types){
+  const cats=['crash','baixa','media','alta','lendaria'];
+  const cnt={};cats.forEach(a=>{cnt[a]={};cats.forEach(b=>{cnt[a][b]=0;});});
+  for(let i=0;i<types.length-1;i++) cnt[types[i]][types[i+1]]++;
+  const prob={};
+  cats.forEach(a=>{
+    prob[a]={};
+    const tot=cats.reduce((s,b)=>s+cnt[a][b],0);
+    cats.forEach(b=>{ prob[a][b]=tot===0?0:parseFloat((cnt[a][b]/tot*100).toFixed(1)); });
+  });
+  return prob;
+}
+function markovPredict(matrix,last){
+  const row=matrix[last];
+  if(!row)return{crash:20,baixa:20,media:30,alta:20,lendaria:10};
+  const tot=Object.values(row).reduce((s,v)=>s+v,0);
+  if(tot===0)return{crash:20,baixa:20,media:30,alta:20,lendaria:10};
+  return{crash:Math.round(row.crash),baixa:Math.round(row.baixa),media:Math.round(row.media),alta:Math.round(row.alta),lendaria:Math.round(row.lendaria)};
+}
+
+// ============================================================
+// RECENT WEIGHTED FREQUENCY
+// ============================================================
+function recentWeighted(types){
+  const w={crash:0,baixa:0,media:0,alta:0,lendaria:0};
+  const win=types.slice(-20);
+  const n=win.length;
+  win.forEach((t,i)=>w[t]+=(i+1));
+  const tot=n*(n+1)/2;
+  const p={};
+  Object.keys(w).forEach(k=>p[k]=Math.round(w[k]/tot*100));
+  return p;
+}
+
+// ============================================================
+// PATTERN DETECTORS (18 patterns)
+// ============================================================
+function detectXadrez(types){
+  if(types.length<4)return 0;
+  const w=types.slice(-12);
+  const low=t=>t==='crash'||t==='baixa';
+  let alt=0;
+  for(let i=1;i<w.length;i++) if(low(w[i-1])!==low(w[i]))alt++;
+  const r=alt/(w.length-1);
+  return r>=0.72?Math.round(r*92):r>=0.60?Math.round(r*75):0;
+}
+function detectSeqCrescente(vals){
+  if(vals.length<4)return 0;
+  const{slope,r2}=linReg(vals.slice(-10));
+  if(slope>0.2&&r2>0.5)return Math.round(Math.min(90,55+r2*40));
+  if(slope>0.1&&r2>0.35)return Math.round(50+r2*30);
+  return 0;
+}
+function detectSeqDecrescente(vals){
+  if(vals.length<4)return 0;
+  const{slope,r2}=linReg(vals.slice(-10));
+  if(slope<-0.2&&r2>0.5)return Math.round(Math.min(90,55+r2*40));
+  if(slope<-0.1&&r2>0.35)return Math.round(50+r2*30);
+  return 0;
+}
+function detectCrashLoop(types,streak){
+  if(types.length<5)return 0;
+  const w=types.slice(-12);
+  const cr=w.filter(t=>t==='crash'||t==='baixa').length/w.length;
+  if(cr>=0.75)return 92;if(cr>=0.60)return 78;if(cr>=0.50)return 62;
+  if(streak.type==='crash'&&streak.count>=5)return 70;
+  return 0;
+}
+function detectZonaAlta(types,streak){
+  if(types.length<5)return 0;
+  const w=types.slice(-10);
+  const h=w.filter(t=>t==='alta'||t==='lendaria'||t==='media').length/w.length;
+  if(h>=0.75)return 88;if(h>=0.60)return 72;if(h>=0.50)return 58;
+  if(streak.type==='alta'&&streak.count>=3)return 65;
+  return 0;
+}
+function detectExplosao(vals,types){
+  if(vals.length<6)return 0;
+  const t=types.slice(-8);
+  const last=t[t.length-1];
+  const lowC=t.slice(0,-1).filter(x=>x==='crash'||x==='baixa').length;
+  if(lowC>=4&&(last==='alta'||last==='lendaria'))return 80;
+  if(lowC>=3&&last==='media')return 60;
+  return 0;
+}
+function detectDuplicacao(vals){
+  if(vals.length<4)return 0;
+  const w=vals.slice(-10);
+  let p=0;
+  for(let i=0;i<w.length-1;i++) if(Math.abs(w[i]-w[i+1])<0.35)p++;
+  if(p>=4)return 78;if(p>=3)return 64;if(p>=2)return 50;
+  return 0;
+}
+function detectPlato(vals){
+  if(vals.length<6)return 0;
+  const w=vals.slice(-10);
+  const s=sd(w),m=avg(w);
+  if(s<0.35&&m>1.5)return 82;if(s<0.55&&m>1.5)return 65;if(s<0.80&&m>1.5)return 50;
+  return 0;
+}
+function detectTriangulo(vals){
+  if(vals.length<8)return{c:0,d:0};
+  const w=vals.slice(-14);
+  const pk=[],vl=[];
+  for(let i=1;i<w.length-1;i++){
+    if(w[i]>w[i-1]&&w[i]>w[i+1])pk.push(w[i]);
+    if(w[i]<w[i-1]&&w[i]<w[i+1])vl.push(w[i]);
+  }
+  if(pk.length>=2&&vl.length>=2){
+    const ps=linReg(pk),vs=linReg(vl);
+    if(vs.slope>0.25&&Math.abs(ps.slope)<0.15)return{c:Math.round(60+vs.r2*25),d:0};
+    if(ps.slope<-0.25&&Math.abs(vs.slope)<0.15)return{c:0,d:Math.round(60+ps.r2*25)};
+  }
+  return{c:0,d:0};
+}
+function detectFibonacci(vals){
+  if(vals.length<6)return 0;
+  const fib=[1.0,1.1,1.2,1.3,1.5,1.6,2.0,2.6,3.2,4.2,6.8,11.0,17.9];
+  const w=vals.slice(-10);
+  let h=0;
+  w.forEach(v=>{ if(fib.some(f=>Math.abs(v-f)<0.18))h++; });
+  const r=h/w.length;
+  if(r>=0.65)return 78;if(r>=0.50)return 62;if(r>=0.35)return 48;
+  return 0;
+}
+function detectCiclico(types){
+  if(types.length<8)return 0;
+  for(const len of[3,4,5,6]){
+    if(types.length<len*2)continue;
+    const c1=types.slice(-len*2,-len),c2=types.slice(-len);
+    const m=c2.filter((t,i)=>t===c1[i]).length;
+    const r=m/len;
+    if(r>=0.7)return Math.round(62+r*28);
+  }
+  return 0;
+}
+function detectReversaoMedia(vals,types){
+  if(vals.length<10)return 0;
+  const m=avg(vals),a3=avg(vals.slice(-3)),s=sd(vals);
+  if(s===0)return 0;
+  const z=Math.abs(a3-m)/s;
+  if(z>1.8)return 72;if(z>1.2)return 55;
+  return 0;
+}
+function detectZonaQuente(types){
+  if(types.length<6)return 0;
+  const w=types.slice(-8),h=w.filter(t=>t==='alta'||t==='lendaria').length;
+  if(h>=5)return 82;if(h>=4)return 68;if(h>=3)return 52;
+  return 0;
+}
+function detectZonaFria(types){
+  if(types.length<6)return 0;
+  const w=types.slice(-8),c=w.filter(t=>t==='crash').length;
+  if(c>=5)return 85;if(c>=4)return 70;if(c>=3)return 55;
+  return 0;
+}
+function detectCompressao(vals){
+  if(vals.length<8)return 0;
+  const s1=sd(vals.slice(-6)),s2=sd(vals.slice(-12,-6));
+  if(s2===0)return 0;
+  const sh=(s2-s1)/s2;
+  if(sh>0.40)return 75;if(sh>0.25)return 58;
+  return 0;
+}
+function detectRecuperacao(types,streak){
+  if(types.length<8)return 0;
+  // After crash loop, first non-crash
+  const last=types[types.length-1];
+  const prev5=types.slice(-6,-1);
+  const crashes=prev5.filter(t=>t==='crash'||t==='baixa').length;
+  if(crashes>=4&&(last==='media'||last==='alta'))return 75;
+  if(crashes>=3&&last==='media')return 55;
+  return 0;
+}
+
+function detectAll(vals,types,streak){
+  const push=(type,name,icon,conf,impl)=>conf>0?{type,name,icon,confidence:conf,implication:impl}:null;
+  const tri=detectTriangulo(vals);
+  const all=[
+    push('xadrez','Xadrez','♟️',detectXadrez(types),streak.type==='crash'||streak.type==='baixa'?'Após baixa → alta esperada':'Após alta → baixa esperada'),
+    push('seq_up','Sequência ↑','📈',detectSeqCrescente(vals),'Próxima rodada acima da média'),
+    push('seq_dn','Sequência ↓','📉',detectSeqDecrescente(vals),'Próxima mais baixa — cautela'),
+    push('crash_loop','Loop de Crash','🔴',detectCrashLoop(types,streak),streak.count>=5&&streak.type==='crash'?'Loop longo → reversão iminente':'Zona de crashes — cuidado'),
+    push('zona_alta','Zona de Altas','🚀',detectZonaAlta(types,streak),streak.count>=4?'Zona alta longa → reversão possível':'Sessão generosa ativa'),
+    push('explosao','Explosão Pós-Crash','💥',detectExplosao(vals,types),'Alta após crashes → retorno a baixas'),
+    push('duplic','Duplicação','🔁',detectDuplicacao(vals),'Próxima repete faixa atual'),
+    push('plato','Platô','➡️',detectPlato(vals),'Mercado lateral — mesma faixa'),
+    push('tri_up','Triângulo ↑','📐',tri.c,'Rompimento para cima esperado'),
+    push('tri_dn','Triângulo ↓','📐',tri.d,'Rompimento para baixo esperado'),
+    push('fib','Fibonacci','🌀',detectFibonacci(vals),'Próxima em nível Fib: 1.6x, 2.6x, 4.2x'),
+    push('ciclic','Cíclico','🔃',detectCiclico(types),'Próxima segue o ciclo anterior'),
+    push('rev_media','Reversão à Média','⚖️',detectReversaoMedia(vals,types),avg(vals.slice(-3))>avg(vals)?'Acima da média → crash/baixa provável':'Abaixo → alta provável'),
+    push('zona_q','Zona Quente','🔥',detectZonaQuente(types),'Sessão muito generosa — proteja lucros'),
+    push('zona_f','Zona Fria','🧊',detectZonaFria(types),'Zona fria extrema — sair cedo'),
+    push('compress','Compressão','🎯',detectCompressao(vals),'Grande movimento iminente'),
+    push('recup','Recuperação','💚',detectRecuperacao(types,streak),'Recuperação após crash — pode subir'),
+  ].filter(Boolean).sort((a,b)=>b.confidence-a.confidence);
+  return all;
+}
+
+// ============================================================
+// STREAK
+// ============================================================
+function calcStreak(vals){
+  if(!vals.length)return{type:'none',count:0,longestCrash:0,longestHigh:0};
+  const types=vals.map(classify);
+  const last=types[types.length-1];
+  let cnt=0;
+  for(let i=types.length-1;i>=0;i--){ if(types[i]===last)cnt++; else break; }
+  let lc=0,tc=0,lh=0,th=0;
+  types.forEach(t=>{
+    if(t==='crash'||t==='baixa'){tc++;lc=Math.max(lc,tc);th=0;}
+    else{th++;lh=Math.max(lh,th);tc=0;}
+  });
+  return{type:last,count:cnt,longestCrash:lc,longestHigh:lh};
+}
+
+// ============================================================
+// BLEND
+// ============================================================
+function blend(mkov,recent,base,patterns,streak,trend,n){
+  const mw=n>=30?0.42:n>=15?0.32:0.18;
+  const rw=0.35,bw=1-mw-rw;
+  const keys=['crash','baixa','media','alta','lendaria'];
+  const b={};
+  keys.forEach(k=>b[k]=mkov[k]*mw+recent[k]*rw+base[k]*bw);
+
+  patterns.slice(0,3).forEach((p,pi)=>{
+    const w=(p.confidence/100)*(pi===0?0.28:pi===1?0.14:0.07);
+    const adj=(up,dn,amt)=>{
+      up.forEach(k=>b[k]+=amt*w);
+      dn.forEach(k=>b[k]-=amt*w*0.6);
+    };
+    const low=streak.type==='crash'||streak.type==='baixa';
+    switch(p.type){
+      case'xadrez':  low?adj(['media','alta'],['crash','baixa'],22):adj(['crash','baixa'],['alta','media'],22);break;
+      case'seq_up':  adj(['alta','media'],['crash','baixa'],20);break;
+      case'seq_dn':  adj(['crash','baixa'],['alta','media'],20);break;
+      case'crash_loop': streak.count>=5?adj(['media','alta'],['crash'],25):adj(['crash','baixa'],['alta'],18);break;
+      case'zona_f':  adj(['media','alta'],['crash'],22);break;
+      case'zona_q':  adj(['alta','lendaria'],['crash'],18);break;
+      case'zona_alta': streak.count>=4?adj(['crash','baixa'],['alta'],18):adj(['alta','media'],['crash'],15);break;
+      case'tri_up':  adj(['alta','media'],['crash'],22);break;
+      case'tri_dn':  adj(['crash','baixa'],['alta'],22);break;
+      case'rev_media': low?adj(['media','alta'],['crash'],20):adj(['crash','baixa'],['alta'],20);break;
+      case'recup':   adj(['media','alta'],['crash'],18);break;
+    }
+  });
+
+  if(streak.count>=4){
+    if(streak.type==='crash')   {b.media+=12;b.alta+=8;b.crash-=15;}
+    if(streak.type==='baixa')   {b.media+=10;b.alta+=6;b.baixa-=12;}
+    if(streak.type==='alta')    {b.crash+=10;b.baixa+=8;b.alta-=14;}
+    if(streak.type==='lendaria'){b.crash+=8;b.media+=6;b.lendaria-=12;}
+  }
+  if(trend==='ascending') {b.alta+=4;b.media+=2;b.crash-=4;}
+  if(trend==='descending'){b.crash+=4;b.baixa+=2;b.alta-=4;}
+  return norm(b);
+}
+
+// ============================================================
+// TREND
+// ============================================================
+function calcTrend(vals){
+  const w=vals.slice(-14);
+  if(w.length<4)return'stable';
+  const m=avg(w),s=sd(w);
+  if(s/(m||1)>1.3)return'volatile';
+  const{slope,r2}=linReg(w);
+  if(r2<0.28)return'stable';
+  if(slope>0.25)return'ascending';
+  if(slope<-0.25)return'descending';
+  return'stable';
+}
+const TREND_LABEL={ascending:'SUBINDO ↑',descending:'CAINDO ↓',stable:'ESTÁVEL →',volatile:'VOLÁTIL ⚡'};
+const TREND_COLOR={ascending:'c-green',descending:'c-red',stable:'c-yellow',volatile:'c-orange'};
+
+// ============================================================
+// MAIN ANALYSIS
+// ============================================================
+function doAnalysis(vals){
+  if(!vals.length)return null;
+  const types=vals.map(classify);
+  const n=vals.length;
+
+  const streak=calcStreak(vals);
+  const trend=calcTrend(vals);
+  const patterns=detectAll(vals,types,streak);
+
+  // Base frequency
+  const cnt={crash:0,baixa:0,media:0,alta:0,lendaria:0};
+  types.forEach(t=>cnt[t]++);
+  const base={};
+  Object.keys(cnt).forEach(k=>base[k]=Math.round(cnt[k]/n*100));
+
+  // Build matrix
+  const matrix=buildMatrix(types);
+  const lastType=types[types.length-1];
+
+  // Three signal sources
+  const mkovP=n>=8?markovPredict(matrix,lastType):{crash:20,baixa:20,media:30,alta:20,lendaria:10};
+  const recentP=recentWeighted(types);
+
+  // Blend
+  const finalP=blend(mkovP,recentP,base,patterns,streak,trend,n);
+
+  // Pick best
+  const winner=Object.entries(finalP).sort((a,b)=>b[1]-a[1])[0][0];
+  const topProb=finalP[winner];
+
+  // Confidence
+  const patBoost=Math.min(20,patterns.length*3);
+  const dataBonus=Math.min(20,Math.round(n/80*20));
+  const mTop=Math.max(...Object.values(matrix[lastType]||{}));
+  const mBonus=Math.min(15,Math.round(mTop*0.15));
+  const tBonus=trend!=='volatile'?5:0;
+  const topPat=patterns[0]?.confidence||0;
+  const conf=Math.min(94,Math.max(32,Math.round(topProb*0.35+topPat*0.25+patBoost+dataBonus+mBonus+tBonus)));
+
+  // Proteção & Saída
+  const recentAvg=avg(vals.slice(-10));
+  const volat=sd(vals.slice(-10));
+  let prot,exit;
+  if(winner==='crash')    {prot=1.08;exit=1.25;}
+  else if(winner==='baixa'){prot=1.25;exit=1.65;}
+  else if(winner==='media'){prot=1.50;exit=Math.max(2.2,recentAvg*0.75);}
+  else if(winner==='alta') {prot=2.00;exit=Math.max(4.0,recentAvg*0.90);}
+  else                     {prot=2.50;exit=Math.max(7.0,recentAvg*0.70);}
+  prot=Math.max(1.05,prot-volat*0.12);
+  const topPType=patterns[0]?.type;
+  if(topPType==='crash_loop'||topPType==='zona_f'){prot=Math.min(prot,1.15);exit=Math.min(exit,1.60);}
+  if(topPType==='zona_q'||topPType==='zona_alta'){exit=Math.min(exit*1.15,exit+2.0);}
+  if(topPType==='xadrez'){exit=Math.min(exit*1.10,exit+1.0);}
+
+  // Reasoning
+  let reasoning='Previsão baseada em histórico e transições';
+  if(patterns.length>0){
+    const tp=patterns[0];
+    const low=streak.type==='crash'||streak.type==='baixa';
+    const reasonMap={
+      xadrez:     low?'Xadrez: após baixa → alta esperada':'Xadrez: após alta → baixa esperada',
+      seq_up:     'Sequência crescente — próxima acima da média',
+      seq_dn:     'Sequência decrescente — próxima mais baixa',
+      crash_loop: streak.count>=5?'Loop longo de crash → reversão iminente':'Zona de crashes — cautela máxima',
+      zona_alta:  streak.count>=4?'Zona alta longa → reversão possível':'Sessão generosa ativa',
+      explosao:   'Alta após crashes → retorno provável a baixas',
+      duplic:     'Duplicação — próxima repete faixa atual',
+      plato:      'Platô estável — mercado lateral',
+      tri_up:     'Triângulo crescente — breakout para cima',
+      tri_dn:     'Triângulo decrescente — queda esperada',
+      fib:        'Níveis Fibonacci — 1.6x, 2.6x ou 4.2x prováveis',
+      ciclic:     'Ciclo repetindo — próxima segue o padrão',
+      rev_media:  avg(vals.slice(-3))>avg(vals)?'Acima da média → crash/baixa provável':'Abaixo da média → alta provável',
+      zona_q:     'Zona quente — aproveite mas proteja',
+      zona_f:     'Zona fria — saia cedo ou aguarde',
+      compress:   'Compressão — grande movimento iminente',
+      recup:      'Recuperação após crash — subida possível',
+    };
+    reasoning=reasonMap[tp.type]||reasoning;
+  }
+
+  // Update memory
+  const mem=loadMem();
+  mem.transitionMatrix=matrix;
+  const domP=patterns[0]?.type||'neutro';
+  if(!mem.patternHistory.length||mem.patternHistory.slice(-1)[0].pattern!==domP){
+    mem.patternHistory.push({pattern:domP,timestamp:Date.now()});
+    if(mem.patternHistory.length>1){
+      const diffs=mem.patternHistory.slice(1).map((p,i)=>p.timestamp-mem.patternHistory[i].timestamp);
+      mem.avgCycleLength=Math.round(avg(diffs)/1000);
+    }
+    mem.cycleCount++;
+  }
+  saveMem(mem);
+
+  return{
+    n,winner,conf,finalP,patterns,streak,trend,matrix,lastType,
+    prot:parseFloat(Math.max(1.05,prot).toFixed(2)),
+    exit:parseFloat(Math.max(prot+0.15,exit).toFixed(2)),
+    reasoning,
+    avg:parseFloat(avg(vals).toFixed(2)),
+    median:parseFloat(med(vals).toFixed(2)),
+    max:parseFloat(Math.max(...vals).toFixed(2)),
+    min:parseFloat(Math.min(...vals).toFixed(2)),
+    ready:n>=10,
+    crashRate:cnt.crash/n,baixaRate:cnt.baixa/n,mediaRate:cnt.media/n,altaRate:cnt.alta/n,lendariaRate:cnt.lendaria/n,
+  };
+}
+
+// ============================================================
+// UI RENDERING
+// ============================================================
+function updateUI(){
+  const vals=entries.map(e=>e.v);
+  analysis=vals.length?doAnalysis(vals):null;
+
+  const ready=analysis&&analysis.ready;
+  const n=analysis?analysis.n:0;
+
+  // Assertividade
+  const confEl=document.getElementById('val-assertividade');
+  const conf=analysis?analysis.conf:0;
+  confEl.textContent=conf>0?conf+'%':'0%';
+  confEl.className='val '+(conf>=70?'c-green':conf>=50?'c-yellow':conf>0?'c-orange':'c-muted');
+
+  // Center card
+  const center=document.getElementById('card-center');
+  const cc=document.getElementById('center-content');
+  if(analysis&&analysis.ready){
+    const w=analysis.winner;
+    const color=candleColor(w);
+    center.style.borderColor=color;
+    center.style.boxShadow=`0 0 20px -6px ${color}50`;
+    cc.innerHTML=`<div style="display:flex;flex-direction:column;align-items:center;gap:3px">
+      <span style="font-size:22px;line-height:1">${candleEmoji(w)}</span>
+      <span style="font-size:15px;font-weight:900;color:${color}">${candleLabel(w).toUpperCase()}</span>
+      <span style="font-size:7px;color:var(--muted)">${candleRange(w)}</span>
+      <span class="badge" style="color:${conf>=70?'var(--green)':'var(--yellow)'};border-color:${conf>=70?'rgba(74,222,128,.35)':'rgba(250,204,21,.35)'};background:${conf>=70?'rgba(74,222,128,.08)':'rgba(250,204,21,.08)'}">${conf}% CONF</span>
+      <span style="font-size:7px;color:var(--muted);text-align:center;padding:0 4px;line-height:1.35">${analysis.reasoning}</span>
+    </div>`;
+  } else if(analysis&&!analysis.ready){
+    center.style.borderColor='var(--primary)';
+    center.style.boxShadow='';
+    const pct=Math.min(100,Math.round(n/15*100));
+    cc.innerHTML=`<div style="display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;padding:0 8px">
+      <span style="font-size:8px;font-weight:700;color:var(--yellow);letter-spacing:.15em">COLETANDO...</span>
+      <div style="width:100%;background:rgba(255,255,255,.06);border-radius:4px;height:3px;overflow:hidden">
+        <div style="height:100%;background:var(--primary);border-radius:4px;width:${pct}%;transition:width .4s"></div>
+      </div>
+      <span style="font-size:7px;color:var(--muted)">${n}/15 velas</span>
+    </div>`;
+  } else {
+    center.style.borderColor='var(--primary)';
+    center.style.boxShadow='';
+    cc.innerHTML=`<div style="display:flex;flex-direction:column;align-items:center;gap:4px">
+      <div class="dots"><div class="dot dot-muted"></div><div class="dot dot-muted"></div><div class="dot dot-muted"></div></div>
+      <span style="font-size:9px;font-weight:700;color:var(--green);letter-spacing:.15em">AGUARDANDO DADOS</span>
+    </div>`;
+  }
+
+  // Proteger & Saída
+  const pEl=document.getElementById('val-proteger');
+  const sEl=document.getElementById('val-saida');
+  pEl.textContent=analysis?analysis.prot+'x':'--';
+  sEl.textContent=analysis?analysis.exit+'x':'--';
+
+  // Tendência
+  const tEl=document.getElementById('val-tendencia');
+  if(analysis){
+    tEl.textContent=TREND_LABEL[analysis.trend]||'--';
+    tEl.className='val-sm '+(TREND_COLOR[analysis.trend]||'c-muted');
+  } else {
+    tEl.textContent='--';tEl.className='val-sm c-muted';
+  }
+
+  // Prob bars
+  const pb=document.getElementById('prob-bars');
+  if(ready){
+    pb.style.display='block';
+    const COLORS={crash:'#f87171',baixa:'#fb923c',media:'#facc15',alta:'#4ade80',lendaria:'#c084fc'};
+    const emojis={crash:'💥',baixa:'🟠',media:'🟡',alta:'🟢',lendaria:'🟣'};
+    const row=document.getElementById('bar-row');
+    row.innerHTML=['crash','baixa','media','alta','lendaria'].map(ct=>{
+      const pct=analysis.finalP[ct];
+      const isTop=ct===analysis.winner;
+      return`<div class="bar-col">
+        <div class="bar-track"><div class="bar-fill" style="height:${pct}%;background:${COLORS[ct]};opacity:${isTop?1:0.35}"></div></div>
+        <span class="bar-pct" style="color:${isTop?COLORS[ct]:'var(--muted)'}">${pct}%</span>
+      </div>`;
+    }).join('');
+  } else {
+    pb.style.display='none';
+  }
+
+  // Patterns
+  const ps=document.getElementById('patterns-section');
+  const pl=document.getElementById('pat-label');
+  const plist=document.getElementById('pat-list');
+  if(analysis&&analysis.patterns.length>0){
+    ps.style.display='block';
+    pl.textContent=`Padrões (${analysis.patterns.length})`;
+    plist.innerHTML=analysis.patterns.slice(0,6).map(p=>`
+      <div class="pat-row">
+        <span class="pat-icon">${p.icon}</span>
+        <div style="flex:1;min-width:0">
+          <div style="display:flex;align-items:center;gap:3px">
+            <span class="pat-name">${p.name}</span>
+            <div class="divider"></div>
+            <span class="pat-conf">${p.confidence}%</span>
+          </div>
+          <div class="pat-impl">${p.implication}</div>
+        </div>
+      </div>`).join('');
+  } else {
+    ps.style.display='none';
+  }
+
+  // History
+  const hl=document.getElementById('hist-label');
+  const hlist=document.getElementById('hist-list');
+  const bc=document.getElementById('btn-clear');
+  hl.textContent=`Histórico (${entries.length})`;
+  bc.style.display=entries.length>0?'block':'none';
+  hlist.innerHTML=entries.map((e,i)=>`
+    <button class="badge-h ${multClass(e.v)}" onclick="removeEntry(${i})" title="Clique para remover">${e.v}x</button>
+  `).join('');
+
+  // Chat dot
+  document.getElementById('chat-dot').style.display=analysis&&n>0?'block':'none';
+}
+
+// ============================================================
+// ACTIONS
+// ============================================================
+let analyzing=false;
+async function analyze(){
+  if(analyzing)return;
+  const inp=document.getElementById('input-mult');
+  const errEl=document.getElementById('input-err');
+  const raw=(inp.value||'').replace(',','.');
+  const val=parseFloat(raw);
+  if(isNaN(val)||val<=0){showErr('Valor inválido');return;}
+  if(val>1000){showErr('Máx 1000x');return;}
+  errEl.style.display='none';
+
+  analyzing=true;
+  const btn=document.getElementById('btn-analisar');
+  btn.disabled=true;btn.textContent='...';
+
+  // Flash loader
+  const cc=document.getElementById('center-content');
+  cc.innerHTML=`<div style="display:flex;flex-direction:column;align-items:center;gap:4px">
+    <div class="dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+    <span style="font-size:8px;color:var(--primary);font-weight:700;letter-spacing:.15em">ANALISANDO...</span>
+  </div>`;
+
+  await new Promise(r=>setTimeout(r,280));
+
+  entries.push({v:parseFloat(val.toFixed(2)),ts:Date.now(),id:Math.random().toString(36).slice(2)});
+  save();
+  inp.value='';
+  analyzing=false;
+  btn.disabled=false;btn.textContent='ANALISAR VELA';
+  updateUI();
+  inp.focus();
+}
+
+function showErr(msg){
+  const e=document.getElementById('input-err');
+  e.textContent=msg;e.style.display='block';
+  setTimeout(()=>e.style.display='none',2500);
+}
+
+function removeEntry(idx){
+  entries.splice(idx,1);save();updateUI();
+}
+
+function clearAll(){
+  if(!confirm('Apagar todo o histórico?'))return;
+  entries=[];localStorage.removeItem(STORE_KEY);localStorage.removeItem(MEM_KEY);
+  updateUI();
+}
+
+function togglePatterns(){
+  patternsOpen=!patternsOpen;
+  document.getElementById('pat-body').style.display=patternsOpen?'block':'none';
+  document.getElementById('pat-chevron').className='chevron'+(patternsOpen?' open':'');
+}
+
+function toggleHistory(){
+  historyOpen=!historyOpen;
+  document.getElementById('hist-body').style.display=historyOpen?'block':'none';
+  document.getElementById('hist-chevron').className='chevron'+(historyOpen?' open':'');
+}
+
+// ============================================================
+// TABS
+// ============================================================
+function showTab(t){
+  document.getElementById('panel-analisar').style.display=t==='analisar'?'block':'none';
+  document.getElementById('panel-chat').style.display=t==='chat'?'flex':'none';
+  document.getElementById('tab-analisar').className='tab'+(t==='analisar'?' active':'');
+  document.getElementById('tab-chat').className='tab'+(t==='chat'?' active':'');
+  if(t==='chat')updateApiStatus();
+}
+
+// ============================================================
+// SETTINGS (API Key)
+// ============================================================
+function openSettings(){
+  document.getElementById('modal-key').value=getApiKey();
+  document.getElementById('modal-bg').classList.add('open');
+}
+function closeSettings(){document.getElementById('modal-bg').classList.remove('open');}
+function saveApiKey(){
+  const v=document.getElementById('modal-key').value.trim();
+  if(v)localStorage.setItem(KEY_STORE,v);
+  closeSettings();updateApiStatus();
+}
+function updateApiStatus(){
+  const k=getApiKey();
+  document.getElementById('api-status').textContent=k?'configurada ✓ — clique para alterar':'não configurada — clique para configurar';
+}
+
+// ============================================================
+// GROQ CHAT
+// ============================================================
+function buildContext(){
+  if(!analysis)return'Nenhuma vela registrada ainda.';
+  const a=analysis;
+  const mem=loadMem();
+  const mRow=mem.transitionMatrix?.[a.lastType];
+  const mLine=mRow?`- Markov (de ${a.lastType}): ${Object.entries(mRow).map(([k,v])=>`${k}=${v}%`).join(', ')}`:'';
+  return`AVIATOR EM TEMPO REAL (${a.n} velas):
+- Média:${a.avg}x | Mediana:${a.median}x | Máx:${a.max}x | Mín:${a.min}x
+- Crash:${Math.round(a.crashRate*100)}% | Baixa:${Math.round(a.baixaRate*100)}% | Média:${Math.round(a.mediaRate*100)}% | Alta:${Math.round(a.altaRate*100)}% | Lendária:${Math.round(a.lendariaRate*100)}%
+- Sequência atual: ${a.streak.count}x ${a.streak.type} | Tendência: ${a.trend}
+- Padrões: ${a.patterns.map(p=>`${p.name}(${p.confidence}%)`).join(', ')||'nenhum'}
+${mLine}
+- PREVISÃO → ${candleLabel(a.winner)} (${a.conf}% confiança)
+- Probabilidades: Crash ${a.finalP.crash}% | Baixa ${a.finalP.baixa}% | Média ${a.finalP.media}% | Alta ${a.finalP.alta}% | Lendária ${a.finalP.lendaria}%
+- Proteção: ${a.prot}x | Saída: ${a.exit}x
+- Últimas 5: ${entries.slice(-5).map(e=>e.v+'x').join(', ')}`;
+}
+
+async function sendChat(){
+  const inp=document.getElementById('chat-input');
+  const msg=inp.value.trim();
+  if(!msg)return;
+  const key=getApiKey();
+  if(!key){openSettings();return;}
+
+  inp.value='';
+  addMsg(msg,'user');
+  const thinkEl=addMsg('Analisando...','ai thinking');
+
+  chatHistory.push({role:'user',content:msg});
+
+  try{
+    const sysPrompt=`Você é o Aviator AI, especialista em análise de padrões do jogo Aviator. 
+Analise os dados em tempo real e dê insights precisos sobre padrões, probabilidades e estratégias.
+Seja direto, use dados concretos. Fale em Português Brasileiro.
+Contexto atual:\n${buildContext()}`;
+
+    const res=await fetch('https://api.groq.com/openai/v1/chat/completions',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
+      body:JSON.stringify({
+        model:'llama-3.1-8b-instant',
+        messages:[{role:'system',content:sysPrompt},...chatHistory.slice(-10)],
+        max_tokens:400,temperature:0.5
+      })
+    });
+    if(!res.ok){const e=await res.json();throw new Error(e.error?.message||'Erro na API');}
+    const data=await res.json();
+    const reply=data.choices[0].message.content;
+    thinkEl.className='msg ai';
+    thinkEl.textContent=reply;
+    chatHistory.push({role:'assistant',content:reply});
+  }catch(e){
+    thinkEl.className='msg ai';
+    thinkEl.textContent='Erro: '+e.message+'. Verifique sua chave API Groq.';
+  }
+  scrollChat();
+}
+
+function addMsg(text,cls){
+  const el=document.createElement('div');
+  el.className='msg '+cls;
+  el.textContent=text;
+  document.getElementById('chat-msgs').appendChild(el);
+  scrollChat();
+  return el;
+}
+function scrollChat(){
+  const c=document.getElementById('chat-msgs');
+  c.scrollTop=c.scrollHeight;
+}
+
+// ============================================================
+// INIT
+// ============================================================
+load();
+updateUI();
+updateApiStatus();
+document.getElementById('input-mult').addEventListener('keydown',e=>{if(e.key==='Enter')analyze();});
+</script>
+</body>
+</html>
